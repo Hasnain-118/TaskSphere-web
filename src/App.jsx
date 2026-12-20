@@ -1,4 +1,5 @@
 import './App.css'
+import './theme.css'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { DemoProvider } from './context/DemoContext'
@@ -16,12 +17,14 @@ const WorkspaceDetailPage = lazy(() => import('./pages/WorkspacesPage').then((mo
 const MembersPage = lazy(() => import('./pages/MembersPage'))
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
 const LoginPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: () => <module.AuthPage mode="login" /> })))
 const RegisterPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: () => <module.AuthPage mode="register" /> })))
 
 function ProtectedRoute() {
-  const { data } = useDemo()
+  const { data, isDataReady } = useDemo()
   const location = useLocation()
+  if (!isDataReady) return <div className="route-loading" role="status"><span className="loading-mark" />Connecting your workspace…</div>
   return data.currentUserId ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname }} />
 }
 
@@ -48,6 +51,7 @@ function AppRoutes() {
         <Route path="members" element={<MembersPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Route>
     </Route>

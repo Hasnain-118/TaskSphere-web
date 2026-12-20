@@ -51,15 +51,3 @@ export const initialDemoData = {
     { id: 'e4', workspaceId: 'w1', actorId: 'u2', message: 'left a comment on Review homepage wireframes', time: day(-1), taskId: 't1' },
   ],
 }
-
-export function readDemoData() {
-  try {
-    const saved = localStorage.getItem('tasksphere-demo-v2')
-    if (!saved) return initialDemoData
-    const parsed = JSON.parse(saved)
-    if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.projects)) return initialDemoData
-    return { ...initialDemoData, ...parsed, user: { ...initialDemoData.user, ...parsed.user } }
-  } catch {
-    return initialDemoData
-  }
-}

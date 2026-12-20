@@ -1,27 +1,61 @@
 import { useEffect, useMemo, useState } from 'react'
-import { initialDemoData, readDemoData } from '../data/mockData'
+import { initialDemoData } from '../data/mockData'
+import { loadAppData, saveAppData } from '../services/dataService'
 import { DemoContext } from './demo-context'
 
 const uid = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const today = () => new Date().toISOString().slice(0, 10)
 
 export function DemoProvider({ children }) {
-  const [data, setData] = useState(readDemoData)
+  const [data, setData] = useState(initialDemoData)
+  const [dataReady, setDataReady] = useState(false)
+  const [dataLoadFailed, setDataLoadFailed] = useState(false)
+  const [dataSyncError, setDataSyncError] = useState('')
 
   useEffect(() => {
-    try {
-      localStorage.setItem('tasksphere-demo-v2', JSON.stringify(data))
-      document.documentElement.dataset.theme = data.theme || 'light'
-    } catch (error) {
-      console.error('Unable to persist TaskSphere demo data.', error)
-    }
-  }, [data])
+    let active = true
+    loadAppData()
+      .then((loadedData) => {
+        if (!active) return
+        setData(loadedData)
+        setDataReady(true)
+      })
+      .catch((error) => {
+        if (!active) return
+        console.error('Unable to load TaskSphere data.', error)
+        setDataSyncError(error.message)
+        setDataLoadFailed(true)
+        setDataReady(true)
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = data.theme || 'light'
+  }, [data.theme])
+
+  useEffect(() => {
+    if (!dataReady || dataLoadFailed) return
+    let active = true
+    saveAppData(data)
+      .then(() => {
+        if (active) setDataSyncError('')
+      })
+      .catch((error) => {
+        if (!active) return
+        console.error('Unable to save TaskSphere data.', error)
+        setDataSyncError(error.message)
+      })
+    return () => { active = false }
+  }, [data, dataLoadFailed, dataReady])
 
   const currentWorkspace = data.workspaces.find((workspace) => workspace.id === data.currentWorkspaceId) || data.workspaces[0]
   const currentMember = data.members.find((member) => member.workspaceId === currentWorkspace?.id && member.userId === data.currentUserId)
 
   const value = useMemo(() => ({
     data,
+    dataSyncError,
+    isDataReady: dataReady,
     currentWorkspace,
     currentMember,
     currentUser: data.user,
@@ -95,7 +129,7 @@ export function DemoProvider({ children }) {
     markNotificationRead: (notificationId) => setData((current) => ({ ...current, notifications: current.notifications.map((notification) => notification.id === notificationId ? { ...notification, read: true } : notification) })),
     markAllNotificationsRead: () => setData((current) => ({ ...current, notifications: current.notifications.map((notification) => notification.workspaceId === current.currentWorkspaceId ? { ...notification, read: true } : notification) })),
     resetDemo: () => setData(initialDemoData),
-  }), [data, currentWorkspace, currentMember])
+  }), [data, dataReady, dataSyncError, currentWorkspace, currentMember])
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>
 }
